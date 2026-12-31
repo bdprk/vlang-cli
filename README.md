@@ -41,7 +41,10 @@ fn main() {
 ```
 
 Subcommands can set `alias` to accept a shorter invocation token, for example
-`example-app s`.
+`example-app s`. At each command level, only the first positional argument
+(after leading flags) can select a subcommand. Once a positional argument does
+not match a subcommand, it and later arguments are passed to that command, even
+when a later argument matches a subcommand name or alias.
 
 ## Flag parsing
 

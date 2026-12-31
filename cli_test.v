@@ -26,6 +26,10 @@ const cli_fixtures = [
 	CliFixture{ name: 'no_execute', run: no_execute },
 	CliFixture{ name: 'value_flag_consumes_flag', run: value_flag_consumes_flag, exit_code: 1 },
 	CliFixture{ name: 'version_subcommand', run: version_subcommand },
+	CliFixture{ name: 'positional_named_version', run: positional_named_version },
+	CliFixture{ name: 'positional_named_alias', run: positional_named_alias },
+	CliFixture{ name: 'first_subcommand_name', run: first_subcommand_name },
+	CliFixture{ name: 'first_subcommand_alias', run: first_subcommand_alias },
 ]
 
 fn testsuite_begin() {
@@ -149,7 +153,8 @@ fn no_execute() {
 	cmd.add_command(
 		name: 'foo'
 	)
-	cmd.parse(['', 'cmd', 'foo'])
+	// The program name is the first element, followed by the subcommand.
+	cmd.parse(['cmd', 'foo'])
 }
 
 fn help_subcommand() {
@@ -205,4 +210,54 @@ fn value_flag_consumes_flag() {
 		abbrev: 'v'
 	})
 	cmd.parse(['app', '-output', '-verbose'])
+}
+
+fn positional_named_version() {
+	mut cmd := Command{
+		name:    'search'
+		version: '1.0.0'
+		execute: fn (cmd Command) ! {
+			println('searching for ${cmd.args}')
+		}
+	}
+	cmd.parse(['search', 'file.txt', 'version'])
+}
+
+fn positional_named_alias() {
+	mut cmd := Command{
+		name:    'search'
+		execute: fn (cmd Command) ! {
+			println('searching for ${cmd.args}')
+		}
+	}
+	cmd.add_command(Command{
+		name:    'run'
+		alias:   'r'
+		execute: fn (cmd Command) ! {
+			println('unexpected subcommand ${cmd.name}')
+		}
+	})
+	cmd.parse(['search', 'file.txt', 'r'])
+}
+
+fn first_subcommand_name() {
+	first_subcommand_with_global_flag('run')
+}
+
+fn first_subcommand_alias() {
+	first_subcommand_with_global_flag('r')
+}
+
+fn first_subcommand_with_global_flag(arg string) {
+	mut cmd := Command{ name: 'app' }
+	cmd.add_flag(Flag{ name: 'mode', flag: .string, global: true })
+	cmd.add_command(Command{
+		name:    'run'
+		alias:   'r'
+		execute: fn (cmd Command) ! {
+			mode := cmd.flags.get_string('mode')!
+			println('running ${cmd.name} with ${cmd.args} mode=${mode}')
+		}
+	})
+	cmd.parse(['app', '-mode', 'fast', arg, 'file.txt', 'run'])
 }
