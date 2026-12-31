@@ -5,6 +5,7 @@ import strings
 
 const base_indent_len = 2
 const min_description_indent_len = 20
+const min_description_width = 10
 const spacing = 2
 
 fn help_flag(with_abbrev bool) Flag {
@@ -218,36 +219,53 @@ fn render_command_section(title string, commands []Command, name_len int) string
 // Essentially, smart wrap-around
 fn pretty_description(s string, indent_len int) string {
 	width, _ := term.get_terminal_size()
-	// Don't prettify if the terminal is that small, it won't be pretty anyway.
-	if indent_len > width {
+	return pretty_description_width(s, indent_len, width)
+}
+
+fn pretty_description_width(s string, indent_len int, width int) string {
+	chars_per_line := width - indent_len
+	// Don't prettify if the terminal is too small to wrap usefully.
+	if chars_per_line < min_description_width {
 		return s
 	}
 	indent := ' '.repeat(indent_len)
-	chars_per_line := width - indent_len
-	// Give us enough room, better a little bigger than smaller
-	mut acc := strings.new_builder(((s.len / chars_per_line) + 1) * (width + 1))
-	for k, line in s.split('\n') {
+	mut acc := strings.new_builder(s.len)
+	for k, original in s.split('\n') {
 		if k != 0 {
 			acc.write_string('\n${indent}')
 		}
-		mut i := chars_per_line - 2
-		mut j := 0
-		for ; i < line.len; i += chars_per_line - 2 {
-			for j > 0 && line[j] != ` ` {
-				j--
+		line := original.trim_space()
+		mut start := 0
+		for start < line.len {
+			if line.len - start <= chars_per_line {
+				acc.write_string(line[start..])
+				break
 			}
-			// indent was already done the first iteration
-			if j != 0 {
-				acc.write_string(indent)
+			end := start + chars_per_line
+			mut cut := end
+			for cut > start && line[cut] != ` ` {
+				cut--
 			}
-			acc.writeln(line[j..i].trim_space())
-			j = i
+			if cut == start {
+				// No word boundary: split the long word, but not a UTF-8 sequence.
+				cut = end
+				for cut > start && (line[cut] & 0xc0) == 0x80 {
+					cut--
+				}
+				// Malformed input must still make progress.
+				if cut == start {
+					cut = end
+				}
+			}
+			acc.write_string(line[start..cut].trim_space())
+			start = cut
+			for start < line.len && line[start] == ` ` {
+				start++
+			}
+			if start < line.len {
+				acc.write_string('\n${indent}')
+			}
 		}
-		// We need this even though it should never happen
-		if j != 0 {
-			acc.write_string(indent)
-		}
-		acc.write_string(line[j..].trim_space())
 	}
 	return acc.str()
 }
