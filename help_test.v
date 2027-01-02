@@ -1,5 +1,64 @@
 module cli
 
+import encoding.utf8
+
+fn test_pretty_description_wraps_each_word_once() {
+	s := 'Compare the generated documentation with the committed documentation, and report differences.'
+	out := pretty_description_width(s, 22, 50)
+	assert out == ['Compare the generated', 'documentation with the', 'committed documentation, and',
+		'report differences.'].join('\n' + ' '.repeat(22))
+}
+
+fn test_pretty_description_hard_splits_long_word_without_duplication() {
+	s := 'a'.repeat(60)
+	out := pretty_description_width(s, 22, 50)
+	assert out.split('\n').map(it.trim_space()) == ['a'.repeat(28), 'a'.repeat(28), 'a'.repeat(4)]
+}
+
+fn test_pretty_description_preserves_utf8_hard_splits() {
+	s := '你好世界'.repeat(12)
+	out := pretty_description_width(s, 22, 50)
+	lines := out.split('\n').map(it.trim_space())
+	assert lines.join('') == s
+	for line in lines {
+		assert line.len <= 28
+		assert utf8.validate_str(line)
+	}
+}
+
+fn test_pretty_description_exact_and_four_byte_boundaries() {
+	assert pretty_description_width('a'.repeat(28), 22, 50) == 'a'.repeat(28)
+	assert pretty_description_width('a'.repeat(29), 22, 50).split('\n').map(it.trim_space()) == [
+		'a'.repeat(28),
+		'a',
+	]
+	s := 'x' + '😀'.repeat(7)
+	lines := pretty_description_width(s, 22, 50).split('\n').map(it.trim_space())
+	assert lines == ['x' + '😀'.repeat(6), '😀']
+	assert pretty_description_width('', 22, 50) == ''
+	assert pretty_description_width('first\n', 22, 50) == 'first\n' + ' '.repeat(22)
+}
+
+fn test_pretty_description_narrow_terminals_and_exact_threshold() {
+	s := 'a long description that would otherwise be wrapped'
+	for width in [0, 19, 20, 21, 22, 25, 29] {
+		assert pretty_description_width(s, 20, width) == s
+	}
+	assert pretty_description_width(s, 20, 30).split('\n').map(it.trim_space()) == [
+		'a long',
+		'descriptio',
+		'n that',
+		'would',
+		'otherwise',
+		'be wrapped',
+	]
+}
+
+fn test_pretty_description_preserves_explicit_blank_lines() {
+	assert pretty_description_width('first line\n\n  second line', 22, 50) ==
+		['first line', '', 'second line'].join('\n' + ' '.repeat(22))
+}
+
 fn test_help_message() {
 	mut cmd := Command{
 		name:        'command'
