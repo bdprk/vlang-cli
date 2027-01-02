@@ -323,7 +323,8 @@ fn (mut cmd Command) parse_commands(parent_required []string) {
 				mut required := parent_required.clone()
 				for flag in cmd.flags {
 					if flag.global && !command.flags.contains(flag.name) {
-						command.add_flag(flag)
+						// Local flags come first, so they shadow the abbreviation of an inherited one.
+						command.flags << flag
 						continue
 					}
 					if flag.required && flag.value.len == 0 {

@@ -82,3 +82,36 @@ fn test_separate_command_levels_can_reuse_a_local_abbrev() {
 	cmd.parse(['app', '-f', 'run', '-f', 'x.txt'])
 	assert cmd.flags.get_bool('force')!
 }
+
+struct Runs {
+mut:
+	count int
+}
+
+fn check_local_abbrev_shadows_global(posix_mode bool) {
+	mut runs := &Runs{}
+	mut cmd := cli.Command{ name: 'app', posix_mode: posix_mode }
+	cmd.add_flag(cli.Flag{ flag: .bool, name: 'verbose', abbrev: 'v', global: true })
+	mut child := cli.Command{
+		name:    'run'
+		execute: fn [mut runs] (cmd cli.Command) ! {
+			runs.count++
+			assert cmd.flags.get_string('value')! == 'x'
+			assert cmd.flags.get_bool('verbose')!
+		}
+	}
+	child.add_flag(cli.Flag{ flag: .string, name: 'value', abbrev: 'v' })
+	cmd.add_command(child)
+	cmd.setup()
+	verbose := if posix_mode { '--verbose' } else { '-verbose' }
+	cmd.parse(['app', 'run', '-v', 'x', verbose])
+	assert runs.count == 1
+}
+
+fn test_local_abbrev_shadows_inherited_global_abbrev_in_posix_mode() {
+	check_local_abbrev_shadows_global(true)
+}
+
+fn test_local_abbrev_shadows_inherited_global_abbrev_in_legacy_mode() {
+	check_local_abbrev_shadows_global(false)
+}
